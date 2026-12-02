@@ -112,7 +112,7 @@ En local :
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest -q
+.venv/bin/python -m pytest -q
 ```
 
 ## Déployer

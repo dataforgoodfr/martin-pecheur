@@ -1,0 +1,15 @@
+# Demande à la plateforme de lire /metrics toutes les 30 secondes. Les séries
+# arrivent dans le Grafana du projet, étiquetées namespace=projet-martin-pecheur.
+# La plateforme exige follow_redirects: false et refuse relabelConfigs, proxy
+# et oauth2.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: martin-pecheur
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: martin-pecheur }
+  endpoints:
+    - port: http
+      path: /metrics
+      follow_redirects: false

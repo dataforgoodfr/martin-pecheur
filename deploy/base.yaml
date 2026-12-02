@@ -1,0 +1,30 @@
+# La base Postgres, tenue par l'opérateur CloudNativePG. Il crée la base `app`,
+# son propriétaire `app`, et le Secret `base-app` (clé `uri`) que lisent
+# l'application et le job.
+#
+# La sauvegarde est imposée par la plateforme : chaque Cluster d'un projet
+# archive ses WAL vers l'ObjectStore `sauvegardes` du namespace, et reçoit une
+# sauvegarde complète chaque nuit (ScheduledBackup `base-quotidienne`, créée
+# toute seule). Le bloc `plugins` ci-dessous est exactement ce qu'elle exige ;
+# l'omettre revient au même, elle le pose.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: base
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+  storage:
+    size: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: sauvegardes

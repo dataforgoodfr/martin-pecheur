@@ -1,0 +1,21 @@
+# L'adresse publique du projet. Un projet ne sert que
+# <son namespace>.projets.dataforgood.fr (la plateforme refuse tout autre
+# hôte), et le certificat est déjà là : pas d'annotation cert-manager.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: martin-pecheur
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: projet-martin-pecheur.projets.dataforgood.fr
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: martin-pecheur
+                port: { name: http }
+  tls:
+    - hosts: [projet-martin-pecheur.projets.dataforgood.fr]

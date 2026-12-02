@@ -1,0 +1,89 @@
+{
+  "uid": "martin-pecheur",
+  "title": "Martin-pêcheur",
+  "description": "Les métriques de l'application démo. Les requêtes ne filtrent pas le namespace : le Grafana du projet ne voit que le sien. Réimporté toutes les 5 minutes depuis deploy/dashboard.json : une modification faite dans Grafana est écrasée.",
+  "editable": true,
+  "schemaVersion": 41,
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "1m",
+  "tags": ["projet"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Pods de l'application joignables",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+          "expr": "sum(up{service=\"martin-pecheur\"}) or vector(0)",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Dernier récapitulatif réussi, il y a",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 4 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+          "expr": "time() - max(kube_cronjob_status_last_successful_time{cronjob=\"martin-pecheur-recap\"})",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Visites écrites (24 h)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+          "expr": "sum(increase(martin_pecheur_ecritures_total{cible=\"postgres\"}[24h])) or vector(0)",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Requêtes par seconde, par route et statut",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+          "expr": "sum by (chemin, statut) (rate(martin_pecheur_requetes_total[5m]))",
+          "legendFormat": "{{chemin}} {{statut}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Écritures par 5 minutes, par cible",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "VictoriaMetrics" },
+          "expr": "sum by (cible) (increase(martin_pecheur_ecritures_total[5m]))",
+          "legendFormat": "{{cible}}"
+        }
+      ]
+    }
+  ]
+}

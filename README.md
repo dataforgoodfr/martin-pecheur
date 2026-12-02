@@ -103,10 +103,11 @@ comptent dedans, le sidecar de sauvegarde de la base aussi (500m CPU,
 
 ## Construire l'image
 
-Chaque push sur `main` passe les tests puis pousse l'image sur ghcr. Un package
-ghcr naît privé : un admin de l'organisation GitHub le rend public une fois,
-dans les réglages du package (Package settings, Change visibility). Sans ça, le
-cluster ne peut pas tirer l'image.
+Chaque push sur `main` passe les tests puis pousse l'image sur ghcr. Poussé
+depuis un dépôt public, le package naît public, et le cluster tire l'image sans
+identifiant. Depuis un dépôt privé, il naît privé : un admin de l'organisation
+GitHub le rend public dans les réglages du package (Package settings, Change
+visibility), sans quoi le cluster ne peut pas tirer l'image.
 
 En local :
 
@@ -124,6 +125,10 @@ kubectl get cluster,pods
 
 La base met une à deux minutes à passer `Cluster in healthy state`. D'ici là,
 l'API redémarre : elle attend le Secret `base-app`, puis la base.
+
+L'adresse `https://projet-<slug>.projets.dataforgood.fr` répond une fois son
+nom posé dans le DNS par l'équipe plateforme. D'ici là, passez par le
+port-forward de « Vérifier ».
 
 Pour prendre la dernière image après un push sur `main` :
 

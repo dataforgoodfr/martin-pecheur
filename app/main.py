@@ -1,5 +1,6 @@
 """L'application : un hello world, une écriture en base et dans le bucket, des métriques."""
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -35,9 +36,21 @@ async def compter_les_requetes(request: Request, call_next):
     return response
 
 
+MESSAGE_PAR_DEFAUT = "Bonjour depuis Martin-pêcheur !"
+
+
 @app.get("/")
 def bonjour():
-    return {"message": "Bonjour depuis Martin-pêcheur !"}
+    # Une valeur en clair : la ConfigMap de l'app dans le cluster, le compose en local.
+    return {"message": os.environ.get("MESSAGE_ACCUEIL") or MESSAGE_PAR_DEFAUT}
+
+
+@app.get("/config")
+def configuration():
+    # Un secret : le Secret de l'app, synchronisé depuis Vaultwarden. Sa valeur
+    # ne sort jamais, seulement sa présence et sa longueur.
+    jeton = os.environ.get("JETON_DEMO", "")
+    return {"jeton_present": bool(jeton), "jeton_longueur": len(jeton)}
 
 
 @app.get("/health")

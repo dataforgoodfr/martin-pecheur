@@ -1,0 +1,26 @@
+# L'app en local (docker compose up), et ce que lit `d4gctl app init` pour
+# écrire son déploiement : l'environnement en clair devient la ConfigMap de
+# l'app, ce qui vient de la machine (${...}) devient une clé du Secret de l'app,
+# tiré de Vaultwarden, et le service Postgres devient la base CloudNativePG.
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MESSAGE_ACCUEIL: Bonjour depuis Martin-pêcheur !
+      JETON_DEMO: ${JETON_DEMO}
+      DATABASE_URL: postgresql://app:app@db:5432/app
+      BUCKET: d4g-martin-pecheur-demo
+      # La clé S3 du projet : dans le cluster, le Secret s3 de la plateforme.
+      ACCESS_KEY_ID: ${ACCESS_KEY_ID}
+      ACCESS_SECRET_KEY: ${ACCESS_SECRET_KEY}
+      REGION: fr-par
+      ENDPOINT: https://s3.fr-par.scw.cloud
+    depends_on: [db]
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app

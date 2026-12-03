@@ -15,7 +15,8 @@ Une petite API FastAPI :
 
 | Route | Ce qu'elle fait |
 |---|---|
-| `GET /` | répond un bonjour |
+| `GET /` | répond le message d'accueil, lu dans `MESSAGE_ACCUEIL` (sa valeur par défaut sinon) |
+| `GET /config` | dit si le secret `JETON_DEMO` est présent, et sa longueur, jamais sa valeur |
 | `POST /visites` | écrit une ligne dans la table `visites` et un objet `visites/<id>.json` dans le bucket |
 | `GET /visites` | liste les dix dernières visites en base et les objets du bucket |
 | `GET /metrics` | les métriques Prometheus : requêtes par route et statut, écritures par cible |
@@ -37,13 +38,11 @@ image : il compte les visites, dépose `recaps/<date>.json` dans le bucket et
 | `tests/test_app.py` | deux tests sans base ni bucket, lancés par la CI |
 | `Dockerfile` | l'image, qui tourne sous un utilisateur sans droits |
 | `.github/workflows/ci.yml` | les tests sur chaque push ; sur `main`, l'image part sur `ghcr.io/dataforgoodfr/martin-pecheur`, taguée du SHA du commit et de `latest` |
-| `deploy/kustomization.yaml` | la liste de ce que pose `kubectl apply -k deploy/`, et le namespace visé |
-| `deploy/base.yaml` | la base Postgres (un `Cluster` CloudNativePG d'une instance) et sa sauvegarde |
-| `deploy/app.yaml` | le Deployment de l'API et son Service |
-| `deploy/recap.yaml` | le CronJob |
-| `deploy/ingress.yaml` | l'adresse publique `https://projet-martin-pecheur.projets.dataforgood.fr` |
-| `deploy/scrape.yaml` | la demande de scrape de `/metrics` (un `VMServiceScrape`) |
-| `deploy/dashboard.json` | le dashboard Grafana du projet |
+| `compose.yaml` | l'app en local, et ce que lit `d4gctl app init` pour écrire le déploiement |
+
+Le déploiement ne vit pas ici : `d4gctl app init` l'écrit dans le dépôt
+`d4g-projects-gitops`, sous `apps-projets/projet-martin-pecheur/martin-pecheur/`,
+par une pull request.
 
 ## Ce que la plateforme fournit déjà
 
@@ -73,19 +72,13 @@ ConfigMap du namespace labellisée `grafana_dashboard: "1"`.
 
 ## Adapter ce projet au vôtre
 
-Remplacez `martin-pecheur` par le slug de votre projet. Concrètement :
+Remplacez `martin-pecheur` par le nom de votre app :
 
-1. `deploy/kustomization.yaml` : `namespace: projet-<slug>`.
-2. `deploy/ingress.yaml` : l'hôte devient `projet-<slug>.projets.dataforgood.fr`,
-   dans `rules` et dans `tls`. La plateforme refuse tout autre hôte.
-3. `deploy/app.yaml` et `deploy/recap.yaml` : l'image
-   `ghcr.io/dataforgoodfr/<votre-dépôt>`, et `BUCKET`. Un nom de bucket est
-   unique chez Scaleway, tous clients confondus : préfixez-le, par exemple
-   `d4g-<slug>-donnees`.
-4. `deploy/dashboard.json` : un `uid` et un `title` à vous. Le `uid` est
-   obligatoire : la plateforme écrase le dashboard qui porte le même.
-5. Les noms des métriques dans `app/main.py` (`martin_pecheur_…`) et dans
-   `deploy/dashboard.json`.
+1. `compose.yaml` : l'image se construit depuis votre dépôt ; gardez en clair
+   ce qui n'est pas secret, et passez les secrets en `${NOM}`.
+2. `BUCKET` : un nom de bucket est unique chez Scaleway, tous clients
+   confondus. Préfixez-le, par exemple `d4g-<slug>-donnees`.
+3. Les noms des métriques dans `app/main.py` (`martin_pecheur_…`).
 
 Gardez ces règles, que la plateforme vérifie à chaque `apply` :
 
@@ -118,29 +111,43 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 ## Déployer
 
-```bash
-kubectl apply -k deploy/
-kubectl get cluster,pods
-```
-
-La base met une à deux minutes à passer `Cluster in healthy state`. D'ici là,
-l'API redémarre : elle attend le Secret `base-app`, puis la base.
-
-L'adresse `https://projet-<slug>.projets.dataforgood.fr` répond une fois son
-nom posé dans le DNS par l'équipe plateforme. D'ici là, passez par le
-port-forward de « Vérifier ».
-
-Pour prendre la dernière image après un push sur `main` :
+Il faut d'abord l'environnement de dev du projet (un admin le coche dans le
+Community Manager) et `d4gctl`. Depuis la racine du dépôt :
 
 ```bash
-kubectl rollout restart deployment/martin-pecheur
+d4gctl app init --no-push --out /tmp/apercu   # pour relire ce qui sera écrit
+d4gctl app init                               # ouvre la pull request
 ```
+
+La pull request ajoute l'app dans `d4g-projects-gitops`. Une fois mergée par un
+admin, Argo CD la déploie en quelques minutes. La base existante `base` est
+reprise telle quelle, sans être recréée.
+
+Ensuite, chaque push sur `main` publie une image taguée du SHA du commit, et
+Argo CD Image Updater la déploie seul, dans les minutes qui suivent. Plus
+besoin de `kubectl rollout restart`.
+
+## Configurer
+
+- Une valeur en clair (`MESSAGE_ACCUEIL`) va dans la ConfigMap de l'app, par une
+  pull request sur `configmap.yaml` dans `d4g-projects-gitops`.
+- Un secret (`JETON_DEMO`) va dans Vaultwarden
+  (https://vaultwarden.services.dataforgood.fr) : une note sécurisée nommée
+  `martin-pecheur` dans la collection « Projet Martin-pêcheur Dev », une ligne
+  `JETON_DEMO=…`. Toutes les 15 minutes, la synchro la copie dans le Secret
+  `martin-pecheur` du namespace. Pour vérifier sans afficher la valeur :
+  `kubectl get secret martin-pecheur -o jsonpath='{.data}' | jq 'keys'`.
+
+L'app lit ses variables au démarrage. Après un changement, redémarrez avec
+`kubectl delete pod -l app.kubernetes.io/name=martin-pecheur` ; une commande
+`d4gctl app restart` est prévue.
 
 ## Vérifier
 
 ```bash
 kubectl port-forward service/martin-pecheur 8000:80
 curl localhost:8000/
+curl localhost:8000/config
 curl -X POST localhost:8000/visites -H 'content-type: application/json' -d '{"nom": "Ada"}'
 curl localhost:8000/visites
 ```
